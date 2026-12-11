@@ -20,12 +20,20 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: wb-daily
-  cancel-in-progress: false
-
 jobs:
   daily:
+    name: 每日自动化（${{ matrix.account }}）
+    concurrency:
+      group: wb-daily-${{ matrix.account }}
+      cancel-in-progress: false
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - account: main
+            secret_name: WB_ACCESS_TOKEN
+          - account: alt1
+            secret_name: WB_ACCESS_TOKEN_ALT1
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -48,7 +56,7 @@ jobs:
       - name: 执行签到与派猫猫
         id: run
         env:
-          WB_ACCESS_TOKEN: ${{ secrets.WB_ACCESS_TOKEN }}
+          WB_ACCESS_TOKEN: ${{ secrets[matrix.secret_name] }}
           FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
           WB_ENDPOINT: https://copilot.tencent.com
           WB_RESULT_FILE: ${{ runner.temp }}/wb_result.json
@@ -74,8 +82,9 @@ jobs:
         run: |
           set -uo pipefail
           {
-            echo "### Buddy 加油站每日自动化"
+            echo "### Buddy 加油站每日自动化（${{ matrix.account }}）"
             echo ""
+            echo "- 账号：${{ matrix.account }}"
             echo "- 运行时间：$(date -u '+%Y-%m-%d %H:%M:%S UTC')（cron 为 UTC）"
           } >> "$GITHUB_STEP_SUMMARY"
           if [ -f "$RESULT_FILE" ]; then
