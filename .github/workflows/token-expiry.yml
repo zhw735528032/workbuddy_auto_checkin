@@ -54,7 +54,7 @@ jobs:
             echo "1. 在 WorkBuddy 中登录对应账号；"
             echo "2. 本机运行 \`refresh_token.py\` 导出新 token；"
             echo "3. 主号：\`python refresh_token.py --gh-repo OWNER/REPO\` 可直接覆盖 \`WB_ACCESS_TOKEN\`；"
-            echo "   备用号：在仓库 Settings → Secrets and variables → Actions 手动更新 \`WB_ACCESS_TOKEN_ALT1\`。"
+            echo "   备用号：\`python refresh_token.py --gh-repo OWNER/REPO --secret-name WB_ACCESS_TOKEN_ALT1\`。"
             echo ""
             echo "_更新时间：$(date -u '+%Y-%m-%d %H:%M UTC')_"
           } > "$RUNNER_TEMP/issue_body.md"

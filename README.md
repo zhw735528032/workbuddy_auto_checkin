@@ -113,6 +113,12 @@ python refresh_token.py --gh-repo 你的用户名/workbuddy_auto_checkin
 
 脚本会解密并直接把 token 写进你仓库的 Secret，屏幕显示「已写入」即可跳到第 5 步。
 
+> 第二个账号要写入另一条 Secret 时，加 `--secret-name`（默认 `WB_ACCESS_TOKEN`）：
+>
+> ```
+> python refresh_token.py --gh-repo 你的用户名/workbuddy_auto_checkin --secret-name WB_ACCESS_TOKEN_ALT1
+> ```
+
 **方式 B：没装 gh CLI —— 先打印出来，再手动粘贴**
 
 在项目文件夹里运行：
@@ -171,6 +177,8 @@ python refresh_token.py
 | `WORKBUDDY_EXE` | 覆盖客户端可执行文件路径。自动探测失败时使用 |
 
 凭据文件按 `%LOCALAPPDATA%\CodeBuddyExtension\Data\Public\auth\workbuddy-desktop.info` 探测；客户端按 `WORKBUDDY_EXE` → `%LOCALAPPDATA%\Programs\WorkBuddy\WorkBuddy.exe` → 常见盘根目录 → 注册表 `DisplayIcon` 的顺序探测。
+
+命令行参数 `--secret-name` 可指定写入的 Secret 名称，默认 `WB_ACCESS_TOKEN`；仅允许字母、数字、下划线，且不能以 `GITHUB_` 开头。
 
 ### 解密助手的超时策略
 

@@ -9,6 +9,8 @@
     python refresh_token.py                       # 打印 token + 手动配置指引
     python refresh_token.py --gh-repo OWNER/REPO  # 有 gh CLI 时直接写入 Secret
                                                   # 没有 gh 则打印 token + 手动配置指引
+    python refresh_token.py --gh-repo OWNER/REPO --secret-name WB_ACCESS_TOKEN_ALT1
+                                                  # 写入指定名称的 Secret，默认 WB_ACCESS_TOKEN
 （打包成 refresh_token.exe 后用法相同，双击运行等价于无参数形式）
 
 安全约定：
@@ -288,11 +290,32 @@ def normalize_repo(value):
     return repo
 
 
+def flag_value(args, flag):
+    """取 --flag 后面的参数值；缺失或后面跟了另一个 --flag 时报错。"""
+    if flag not in args:
+        return None
+    index = args.index(flag) + 1
+    if index >= len(args) or args[index].startswith("--"):
+        raise SystemExit("%s 缺少参数值" % flag)
+    return args[index].strip()
+
+
+def normalize_secret_name(value):
+    """校验 GitHub Secret 名称；默认 WB_ACCESS_TOKEN。"""
+    name = value or "WB_ACCESS_TOKEN"
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+        raise SystemExit("Secret 名称不合法：%s（只允许字母、数字、下划线，且不能以数字开头）" % name)
+    if name.upper().startswith("GITHUB_"):
+        raise SystemExit("Secret 名称不能以 GITHUB_ 开头（GitHub 保留）")
+    return name
+
+
 def main():
-    gh_repo = None
     args = sys.argv[1:]
-    if "--gh-repo" in args:
-        gh_repo = normalize_repo(args[args.index("--gh-repo") + 1])
+    gh_repo = flag_value(args, "--gh-repo")
+    if gh_repo is not None:
+        gh_repo = normalize_repo(gh_repo)
+    secret_name = normalize_secret_name(flag_value(args, "--secret-name"))
 
     auth_file = find_auth_file()
     if not auth_file:
@@ -319,13 +342,13 @@ def main():
         # gh secret set 不带 --body 时才从 stdin 读取；传 "--body -" 会把
         # 字面量 "-" 写进 Secret（gh 2.100.0 实测），导致云端 401。
         proc = subprocess.run(
-            ["gh", "secret", "set", "WB_ACCESS_TOKEN", "--repo", gh_repo],
+            ["gh", "secret", "set", secret_name, "--repo", gh_repo],
             input=token.encode("utf-8"),
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         )
         if proc.returncode != 0:
             raise SystemExit("写入 GitHub Secret 失败：" + proc.stderr.decode("utf-8", "replace"))
-        print("已写入 GitHub Secret WB_ACCESS_TOKEN（仓库 %s）" % gh_repo)
+        print("已写入 GitHub Secret %s（仓库 %s）" % (secret_name, gh_repo))
         return
 
     if gh_repo:
@@ -334,12 +357,13 @@ def main():
     print("  1) 复制下方两个标记之间的 token")
     if gh_repo:
         print("  2) 打开 https://github.com/%s/settings/secrets/actions/new" % gh_repo)
-        print("  3) Name 填 WB_ACCESS_TOKEN，Secret 粘贴 token，保存")
+        print("  3) Name 填 %s，Secret 粘贴 token，保存" % secret_name)
         print("如需自动写入，安装 gh CLI（https://cli.github.com/）后执行 gh auth login")
     else:
         print("  2) GitHub Actions 版：你仓库的 Settings → Secrets and variables → Actions，"
-             "新建 WB_ACCESS_TOKEN 并粘贴")
-        print("     WPS 金山文档版：「签到自动化」表的 B1 单元格粘贴")
+             "新建 %s 并粘贴" % secret_name)
+        if secret_name == "WB_ACCESS_TOKEN":
+            print("     WPS 金山文档版：「签到自动化」表的 B1 单元格粘贴")
     print("\n----- 以下为 token -----")
     print(token)
     print("----- 以上为 token -----")
