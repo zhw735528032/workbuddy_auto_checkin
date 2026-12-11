@@ -176,7 +176,7 @@ python refresh_token.py
 | `WORKBUDDY_AUTH_FILE` | 覆盖凭据文件路径。用于非默认安装或凭据位置变动 |
 | `WORKBUDDY_EXE` | 覆盖客户端可执行文件路径。自动探测失败时使用 |
 
-凭据文件按 `%LOCALAPPDATA%\CodeBuddyExtension\Data\Public\auth\workbuddy-desktop.info` 探测；客户端按 `WORKBUDDY_EXE` → `%LOCALAPPDATA%\Programs\WorkBuddy\WorkBuddy.exe` → 常见盘根目录 → 注册表 `DisplayIcon` 的顺序探测。
+凭据文件按 `%LOCALAPPDATA%\CodeBuddyExtension\Data\Public\auth\workbuddy-desktop.info` 探测；客户端按 `WORKBUDDY_EXE` → `%LOCALAPPDATA%\Programs\WorkBuddy\WorkBuddy.exe` → 常见盘根目录 → 注册表 `DisplayIcon` 的顺序探测。若定位到的是 `WorkBuddy.exe` 启动器，会自动改用同目录 `versions\<版本>\WorkBuddy-app.exe`（Electron 主程序）。
 
 命令行参数 `--secret-name` 可指定写入的 Secret 名称，默认 `WB_ACCESS_TOKEN`；仅允许字母、数字、下划线，且不能以 `GITHUB_` 开头。
 

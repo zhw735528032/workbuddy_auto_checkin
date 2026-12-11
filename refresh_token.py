@@ -168,12 +168,35 @@ def find_auth_file():
     return None
 
 
+def _electron_binary(install_exe):
+    """WorkBuddy.exe 只是启动器；Electron 主程序在同目录 versions/<版本>/WorkBuddy-app.exe。"""
+    versions = os.path.join(os.path.dirname(install_exe), "versions")
+    try:
+        names = os.listdir(versions)
+    except OSError:
+        return None
+
+    def version_key(name):
+        return tuple(int(part) for part in re.findall(r"\d+", name))
+
+    for name in sorted(names, key=version_key, reverse=True):
+        candidate = os.path.join(versions, name, "WorkBuddy-app.exe")
+        if os.path.isfile(candidate):
+            return os.path.abspath(candidate)
+    return None
+
+
+def _resolve_runtime(path):
+    """优先返回 versions 下的 Electron 主程序；没有版本目录时退回传入路径。"""
+    return _electron_binary(path) or os.path.abspath(path)
+
+
 def find_runtime():
     """定位 WorkBuddy 可执行文件：环境变量 → 常见安装目录 → 注册表。"""
     override = os.environ.get("WORKBUDDY_EXE")
     if override:
         if os.path.isfile(override):
-            return os.path.abspath(override)
+            return _resolve_runtime(override)
         raise SystemExit("WORKBUDDY_EXE 指向的文件不存在")
     home = os.path.expanduser("~")
     local = os.environ.get("LOCALAPPDATA") or os.path.join(home, "AppData", "Local")
@@ -183,16 +206,16 @@ def find_runtime():
             candidates.append(os.path.join(os.environ[name], "WorkBuddy", "WorkBuddy.exe"))
     for path in candidates:
         if os.path.isfile(path):
-            return os.path.abspath(path)
+            return _resolve_runtime(path)
     if sys.platform == "win32":
         found = _registry_runtime()
         if found:
-            return found
+            return _resolve_runtime(found)
     # 兜底：常见非默认安装位置（含本机实测的 D:\WorkBuddy）
     for root in ("C:/", "D:/", "E:/"):
         p = os.path.join(root, "WorkBuddy", "WorkBuddy.exe")
         if os.path.isfile(p):
-            return os.path.abspath(p)
+            return _resolve_runtime(p)
     raise SystemExit("未找到 WorkBuddy 客户端，请设置 WORKBUDDY_EXE 环境变量")
 
 
@@ -269,6 +292,10 @@ def run_helper(exe, request):
     try:
         reply = json.loads(out.decode("utf-8"))
     except (ValueError, UnicodeError):
+        head = out.decode("utf-8", "replace")[:200]
+        if "activation-log" in head:
+            raise SystemExit("解密助手启动的是 WorkBuddy 启动器，不是 Electron 主程序；"
+                             "请把 WORKBUDDY_EXE 指向 ...\\versions\\<版本>\\WorkBuddy-app.exe")
         raise SystemExit("解密助手返回无效结果")
     if reply.get("ok") is not True:
         raise SystemExit("解密失败：" + str(reply.get("reason", "UNKNOWN")))
