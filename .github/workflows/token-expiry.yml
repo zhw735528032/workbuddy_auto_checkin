@@ -1,0 +1,88 @@
+name: WorkBuddy token 过期提醒
+
+on:
+  schedule:
+    # 每天 01:00 UTC = 09:00 北京时间
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+    inputs:
+      warn_days:
+        description: "提前多少天提醒（测试可填 30）"
+        default: "7"
+        required: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: wb-token-expiry
+  cancel-in-progress: false
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      WB_ACCESS_TOKEN: ${{ secrets.WB_ACCESS_TOKEN }}
+      WB_ACCESS_TOKEN_ALT1: ${{ secrets.WB_ACCESS_TOKEN_ALT1 }}
+      WARN_DAYS: ${{ inputs.warn_days || '7' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 检查剩余有效期
+        id: check
+        run: python3 token_expiry.py
+
+      - name: 创建或更新提醒 Issue
+        if: steps.check.outputs.near == 'true'
+        env:
+          REPORT: ${{ steps.check.outputs.report }}
+        run: |
+          set -euo pipefail
+          TITLE="WorkBuddy token 即将过期"
+          num="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 \
+            --json number,title --jq '.[] | select(.title == "'"$TITLE"'") | .number' | head -n 1)"
+          {
+            echo "@$GITHUB_REPOSITORY_OWNER 以下 token 已进入 ${WARN_DAYS} 天提醒窗口，请及时续期："
+            echo ""
+            echo "$REPORT"
+            echo ""
+            echo "### 续期方法"
+            echo "1. 在 WorkBuddy 中登录对应账号；"
+            echo "2. 本机运行 \`refresh_token.py\` 导出新 token；"
+            echo "3. 主号：\`python refresh_token.py --gh-repo OWNER/REPO\` 可直接覆盖 \`WB_ACCESS_TOKEN\`；"
+            echo "   备用号：在仓库 Settings → Secrets and variables → Actions 手动更新 \`WB_ACCESS_TOKEN_ALT1\`。"
+            echo ""
+            echo "_更新时间：$(date -u '+%Y-%m-%d %H:%M UTC')_"
+          } > "$RUNNER_TEMP/issue_body.md"
+          if [ -n "$num" ]; then
+            gh issue edit "$num" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/issue_body.md"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file "$RUNNER_TEMP/issue_body.md"
+          fi
+
+      - name: 续期后自动关闭提醒
+        if: steps.check.outputs.near != 'true'
+        run: |
+          set -euo pipefail
+          TITLE="WorkBuddy token 即将过期"
+          num="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 \
+            --json number,title --jq '.[] | select(.title == "'"$TITLE"'") | .number' | head -n 1)"
+          if [ -n "$num" ]; then
+            gh issue close "$num" --repo "$GITHUB_REPOSITORY" \
+              --comment "两个 token 均已在 ${WARN_DAYS} 天提醒窗口之外，自动关闭。"
+          fi
+
+      - name: 汇总
+        if: always()
+        env:
+          REPORT: ${{ steps.check.outputs.report }}
+        run: |
+          {
+            echo "### Token 有效期"
+            echo ""
+            echo "$REPORT"
+          } >> "$GITHUB_STEP_SUMMARY"
