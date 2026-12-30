@@ -360,7 +360,11 @@ def push_feishu(webhook, title, checkin_line, buddy_line, overall_ok):
 # ---------------------------------------------------------------- 主流程
 
 def main():
-    token = os.environ.get("WB_ACCESS_TOKEN")
+    raw_token = os.environ.get("WB_ACCESS_TOKEN")
+    # 手动粘贴到 Secret 时可能带入换行/空格；JWT 本身不含空白，先清理再使用
+    token = "".join(raw_token.split()) if raw_token else raw_token
+    if raw_token and token != raw_token:
+        log("提示：WB_ACCESS_TOKEN 含有空白字符（常见于复制粘贴换行），已自动清理")
     webhook = os.environ.get("FEISHU_WEBHOOK")
     endpoint = os.environ.get("WB_ENDPOINT") or DEFAULT_ENDPOINT
 

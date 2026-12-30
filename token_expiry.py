@@ -33,6 +33,8 @@ def main():
 
     for name, label in TOKENS:
         token = os.environ.get(name)
+        if token:
+            token = "".join(token.split())
         if not token:
             lines.append("- %s（`%s`）：未配置" % (label, name))
             continue
