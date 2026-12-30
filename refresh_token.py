@@ -156,16 +156,18 @@ def find_auth_file():
     home = os.path.expanduser("~")
     local = os.environ.get("LOCALAPPDATA") or os.path.join(home, "AppData", "Local")
     candidates = [
+        os.path.join(home, ".workbuddy", "auth", "workbuddy-desktop.info"),
         os.path.join(local, "CodeBuddyExtension", "Data", "Public", "auth", "workbuddy-desktop.info"),
         os.path.join(local, "workbuddy-desktop.info"),
         os.path.join(home, "Library", "Application Support", "workbuddy-desktop.info"),
         os.path.join(home, ".config", "workbuddy-desktop.info"),
-        os.path.join(home, ".workbuddy", "auth", "workbuddy-desktop.info"),
     ]
-    for c in candidates:
-        if os.path.exists(c):
-            return c
-    return None
+    # 新版客户端写在 ~/.workbuddy/auth，旧版/迁移残留可能仍在
+    # %LOCALAPPDATA%\CodeBuddyExtension；取最近修改的一份，避免读到过期会话。
+    existing = [c for c in candidates if os.path.isfile(c)]
+    if not existing:
+        return None
+    return max(existing, key=os.path.getmtime)
 
 
 def _electron_binary(install_exe):
